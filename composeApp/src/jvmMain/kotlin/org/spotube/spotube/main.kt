@@ -148,7 +148,10 @@ fun main() {
     // this again, harmlessly). Without it the bundled VLC is skipped for the system one.
     GraalVmInitializer.initialize()
     AppImageEnvironment.apply()
-    FileKit.init(appId = "org.spotube.spotube")
+    FileKit.init(appId = "jukesworth")
+    // Jukesworth: files, pictures and yt-dlp for the Jukesworth features
+    org.spotube.spotube.jukesworth.Jukes.platform =
+        org.spotube.spotube.jukesworth.JvmJukesPlatform(org.spotube.spotube.core.paths.Paths().getApplicationDataDirPath())
     val initApp = {
         initKoin()
         NewPipeDownloader.init(KoinPathsProvider.paths)
@@ -229,7 +232,7 @@ fun main() {
                     exitApplication()
                 }
             },
-            title = "Spotube",
+            title = "Jukesworth",
             icon = painterResource(Res.drawable.spotube_logo),
             visible = isWindowVisible
         ) {

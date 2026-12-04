@@ -25,6 +25,8 @@ import org.spotube.spotube.core.zipline.plugin_apis.common.RealCoreAPI
 import org.spotube.spotube.core.zipline.plugin_apis.lrclib.RealLRCLibLyricsAPI
 import org.spotube.spotube.core.zipline.plugin_apis.newpipe_yt.RealNewPipeAudioAPI
 import org.spotube.spotube.modules.plugin.LRCLIB_BUILT_IN_PLUGIN
+import org.spotube.spotube.modules.plugin.JUKESWORTH_YTDLP_BUILT_IN_PLUGIN
+import org.spotube.spotube.core.zipline.plugin_apis.jukesworth.RealYtDlpAudioAPI
 import org.spotube.spotube.modules.plugin.NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN
 import org.spotube.spotube.modules.plugin.PluginEntry
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +64,11 @@ class BuiltInPluginService(
             NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN -> {
                 servicesRegistry[CoreAPI::class] = RealCoreAPI()
                 servicesRegistry[AudioAPI::class] = RealNewPipeAudioAPI()
+            }
+
+            JUKESWORTH_YTDLP_BUILT_IN_PLUGIN -> {
+                servicesRegistry[CoreAPI::class] = RealCoreAPI()
+                servicesRegistry[AudioAPI::class] = RealYtDlpAudioAPI()
             }
 
             LRCLIB_BUILT_IN_PLUGIN -> {

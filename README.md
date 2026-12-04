@@ -1,3 +1,28 @@
+# Jukesworth (v6 test branch)
+
+> ⚠️ **This branch is a TEST build.** If you use Jukesworth, **stay on v5** ([Jukesworth 5.1.2-jw1](https://github.com/tailsvash/jukesworth/releases/tag/v5.1.2-jw1)) unless you were asked to try this one.
+
+> **Unofficial personal fork of [Spotube](https://github.com/KRTirtho/spotube) by KRTirtho** (now developed at [team-spotube/spotube](https://github.com/team-spotube/spotube)), based on Spotube **v6.1.0** (the Kotlin Multiplatform rewrite).
+> Not affiliated with, or endorsed by, Spotube or its authors. Please **do not** send Jukesworth support questions or bug reports to the upstream project.
+
+Licensed under the same license as upstream (see [LICENSE](LICENSE)); original copyright notices are unchanged.
+These modifications were made with AI assistance (Grok Bot).
+
+## Changes from Spotube 6.1.0
+- **Custom backgrounds** (Settings → Appearance → Jukesworth): a single picture or a whole folder, with dim and blur sliders, a change-picture timer, shuffle, and a Next picture button.
+- **Source tester with fallback**: before a song plays, Jukesworth checks the stream really delivers audio. A broken one falls back to the next match, then to the other engine, instead of skipping the song. A log is viewable in settings.
+- **Status light** in the player: red = stopped, blue = checking/playing, green = source check passed.
+- **"Jukesworth yt-dlp" audio source** (desktop default): a built-in audio plugin that uses yt-dlp to get the stream, with the built-in NewPipe engine as backup.
+- New name and icon (Jukesworth). The automatic "new Spotube version" prompt is turned off.
+
+## Requirements (Linux test build)
+- VLC libraries (`libvlc`; Fedora/Nobara: `vlc-libs` from RPM Fusion; Debian/Ubuntu: `libvlc5 vlc-plugin-base`).
+- WebKitGTK 4.1 (`webkit2gtk4.1` / `libwebkit2gtk-4.1-0`).
+- `yt-dlp` installed and **kept up to date** (on PATH or `~/.local/bin`). If songs start failing, update yt-dlp first.
+- A metadata plugin for search (Settings → Plugins → Install, e.g. "YouTube Music", which works without logging in).
+
+---
+
 <div align="center">
   <img width="600" src="assets/branding/spotube_banner.png" alt="Spotube Logo">
 

@@ -440,6 +440,7 @@ class PluginManager(
                 try {
                     extractZipSafely(bytes, tempDir)
                 } catch (e: UnsafeZipException) {
+                    logger.e(e) { "Plugin archive rejected: ${e.message} (${bytes.size} bytes, starts with ${bytes.take(4).joinToString(" ") { (it.toInt() and 0xff).toString(16) }})" }
                     throw IllegalArgumentException(unsafeArchiveMessage(e))
                 }
 

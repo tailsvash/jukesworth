@@ -28,6 +28,13 @@ import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.di.injectLogger
 import org.spotube.spotube.modules.plugin.AudioPluginSource
 import org.spotube.spotube.modules.settings.UserSettingsSource
+import org.spotube.spotube.core.zipline.plugin_apis.newpipe_yt.RealNewPipeAudioAPI
+import org.spotube.spotube.jukesworth.JukesConfigStore
+import org.spotube.spotube.jukesworth.SourceTester
+import org.spotube.spotube.jukesworth.TesterState
+import org.spotube.spotube.jukesworth.YtDlp
+import org.spotube.spotube.modules.plugin.JUKESWORTH_YTDLP_BUILT_IN_PLUGIN
+import org.spotube.spotube.modules.plugin.NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -157,6 +164,33 @@ class StreamingUrlRepository(
             }
         }
 
+        // Jukesworth: every stream is checked by the source tester before it is played. A broken
+        // one doesn't skip the song: the next match is tried, then the other engine (yt-dlp or
+        // NewPipe). The status light in the player shows how it went.
+        val testStreams = useUrlCache && JukesConfigStore.current.sourceTester
+        val isCurrent = (audioPlayerQueue.currentQueueEntryFlow.value as? QueueEntry.StreamingTrack)?.track?.id == trackId
+        fun mark(state: TesterState) {
+            if (useUrlCache) SourceTester.setState(trackId, state)
+        }
+        mark(TesterState.Checking)
+
+        suspend fun accept(stream: AudioSource.Streamed, origin: String): StreamInfo? {
+            val resolvedStream = select(stream, origin) ?: return null
+            val info = resolvedStream.toStreamInfo()
+            if (testStreams) {
+                val problem = SourceTester.verify(info.url, info.protocol)
+                if (problem != null) {
+                    logger.w { "[Resolve $trackId] source tester rejected $origin: $problem" }
+                    SourceTester.log(trackId, track.title, "$origin: $problem")
+                    return null
+                }
+            }
+            if (useUrlCache) {
+                cacheStreamInfo(trackId, info, preferredFormat, preferredQuality, stream, resolvedStream, audioPlugin.pluginId)
+            }
+            return info
+        }
+
         val source = matchedTracksRepository.getTrackSource(track, audioPlugin.pluginId)
 
         if (source != null) {
@@ -168,22 +202,20 @@ class StreamingUrlRepository(
                 }
             }.getOrElse { throwable ->
                 logger.w(throwable) { "Failed to resolve audio stream for track $trackId using matched source" }
+                SourceTester.log(trackId, track.title, "saved match ${source.id}: ${throwable.message?.lineSequence()?.firstOrNull()}")
                 null
             }
 
             if (stream != null) {
                 logger.d { "Resolved stream for track $trackId using cached source" }
-                val resolvedStream = select(stream, "matched source ${source.id}")
-                if (resolvedStream != null) {
-                    val info = resolvedStream.toStreamInfo()
-                    if (useUrlCache) {
-                        cacheStreamInfo(trackId, info, preferredFormat, preferredQuality, stream, resolvedStream, audioPlugin.pluginId)
-                    }
-                    return info
+                accept(stream, "matched source ${source.id}")?.let {
+                    mark(TesterState.Verified)
+                    if (testStreams) SourceTester.log(trackId, track.title, "stream OK (saved match ${source.id})", ok = true)
+                    return it
                 }
             }
 
-            logger.d { "Cached source did not provide a stream for track $trackId; falling back to track lookup" }
+            logger.d { "Cached source did not provide a working stream for track $trackId; falling back to track lookup" }
         }
 
         logger.d { "Attempting stream resolution for track $trackId using track lookup" }
@@ -193,51 +225,77 @@ class StreamingUrlRepository(
             }
         }.getOrElse { throwable ->
             logger.w(throwable) { "Failed to resolve audio stream for track $trackId" }
-            return null
+            SourceTester.log(trackId, track.title, "search failed: ${throwable.message?.lineSequence()?.firstOrNull()}")
+            emptyList()
         }
 
-        if (sources.isEmpty()) {
-            logger.w { "No stream candidates found for track $trackId" }
-            return null
-        }
+        if (sources.isNotEmpty()) cacheAlternatives(trackId, sources, audioPlugin.pluginId)
 
-        cacheAlternatives(trackId, sources, audioPlugin.pluginId)
-
-        val stream = runCatching {
-            audioPlugin.use {
-                sources.firstNotNullOfOrNull { src ->
-                    when (src) {
-                        is AudioSource.Streamed -> {
-                            matchedTracksRepository.saveTrackSource(track, src.toBasic(), audioPlugin.pluginId)
-                            src
-                        }
-
-                        is AudioSource.Basic -> {
-                            matchedTracksRepository.saveTrackSource(track, src, audioPlugin.pluginId)
-                            audioAPI.getStreamsOfAudioSource(src)
-                                .firstOrNull()
-                        }
-                    }
+        for ((index, src) in sources.withIndex()) {
+            val stream = runCatching {
+                when (src) {
+                    is AudioSource.Streamed -> src
+                    is AudioSource.Basic -> audioPlugin.use { audioAPI.getStreamsOfAudioSource(src).firstOrNull() }
                 }
-            }
-        }.getOrElse { throwable ->
-            logger.w(throwable) { "Failed to resolve audio stream for track $trackId" }
-            return null
-        }
-
-        if (stream == null) {
-            logger.w { "No stream candidates found for track $trackId" }
-            return null
-        }
-
-        logger.d { "Resolved stream for track $trackId via track lookup" }
-        val resolvedStream = select(stream, "track lookup -> ${stream.id}")
-        if (resolvedStream != null) {
-            val info = resolvedStream.toStreamInfo()
-            if (useUrlCache) {
-                cacheStreamInfo(trackId, info, preferredFormat, preferredQuality, stream, resolvedStream, audioPlugin.pluginId)
-            }
+            }.getOrElse { throwable ->
+                logger.w(throwable) { "Failed to get streams of candidate ${src.id} for track $trackId" }
+                SourceTester.log(trackId, track.title, "match #${index + 1} ${src.id}: ${throwable.message?.lineSequence()?.firstOrNull()}")
+                null
+            } ?: continue
+            val info = accept(stream, "track lookup #${index + 1} -> ${stream.id}") ?: continue
+            val basic = if (src is AudioSource.Streamed) src.toBasic() else src as AudioSource.Basic
+            matchedTracksRepository.saveTrackSource(track, basic, audioPlugin.pluginId)
+            logger.d { "Resolved stream for track $trackId via track lookup (candidate ${index + 1})" }
+            mark(if (index == 0 && source == null) TesterState.Verified else TesterState.Backup)
+            if (testStreams) SourceTester.log(trackId, track.title, "stream OK (match #${index + 1} ${stream.id})", ok = true)
             return info
+        }
+
+        // Last resort: the other engine.
+        backupEngineStream(track, audioPlugin.pluginId, sources)?.let { (stream, label) ->
+            accept(stream, label)?.let {
+                mark(TesterState.YtDlp)
+                SourceTester.log(trackId, track.title, "playing via backup engine ($label)", ok = true)
+                return it
+            }
+        }
+
+        logger.w { "No working stream found for track $trackId" }
+        mark(TesterState.Failed)
+        SourceTester.log(trackId, track.title, "no working match found")
+        if (!isCurrent) logger.v { "(track $trackId was a prefetch)" }
+        return null
+    }
+
+    private val backupNewPipe by lazy { RealNewPipeAudioAPI() }
+
+    /** Jukesworth: a stream from the engine the selected plugin doesn't use (yt-dlp <-> NewPipe). */
+    private suspend fun backupEngineStream(
+        track: MetadataTrack,
+        pluginId: String,
+        sources: List<AudioSource>
+    ): Pair<AudioSource.Streamed, String>? {
+        val youtubeIds = pluginId == JUKESWORTH_YTDLP_BUILT_IN_PLUGIN.id || pluginId == NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN.id
+        val candidates: List<AudioSource.Basic> = runCatching {
+            if (youtubeIds && sources.isNotEmpty()) {
+                sources.take(3).map { if (it is AudioSource.Streamed) it.toBasic() else it as AudioSource.Basic }
+            } else if (YtDlp.available) {
+                YtDlp.search(track, 3)
+            } else {
+                emptyList()
+            }
+        }.getOrDefault(emptyList())
+        for (candidate in candidates) {
+            val result = runCatching {
+                if (pluginId == JUKESWORTH_YTDLP_BUILT_IN_PLUGIN.id || !YtDlp.available) {
+                    backupNewPipe.getStreamsOfAudioSource(candidate).firstOrNull()?.let { it to "NewPipe backup -> ${candidate.id}" }
+                } else {
+                    YtDlp.resolve(candidate) to "yt-dlp backup -> ${candidate.id}"
+                }
+            }.onFailure {
+                logger.w(it) { "Backup engine failed for ${candidate.id}" }
+            }.getOrNull()
+            if (result != null) return result
         }
         return null
     }

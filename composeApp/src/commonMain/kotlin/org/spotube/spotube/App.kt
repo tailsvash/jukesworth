@@ -231,6 +231,7 @@ fun App(
                 supportDialogIsReminder = false
                 showSupportDialog = true
             }) {
+                org.spotube.spotube.jukesworth.JukesBackgroundLayer {
                 Box(modifier = Modifier.fillMaxSize()) {
                     val currentRoute =
                         navigationState.backStacks[navigationState.topLevelRoute]?.last()
@@ -259,6 +260,7 @@ fun App(
                             else -> {}
                         }
                     }
+                }
                 }
                 content()
                 availableAppUpdate?.let { update ->

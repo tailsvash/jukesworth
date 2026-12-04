@@ -21,6 +21,9 @@ import org.jetbrains.compose.resources.DrawableResource
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
+import spotube.composeapp.generated.resources.spotube_logo
+import org.spotube.spotube.getPlatform
+import org.spotube.spotube.isDesktop
 
 val NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN = PluginEntry(
     name = "NewPipe YouTube",
@@ -50,9 +53,30 @@ val LRCLIB_BUILT_IN_PLUGIN = PluginEntry(
     repository = "",
     bugs = "",
     license = "")
-val BUILT_IN_PLUGINS = listOf(
-    NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
-    LRCLIB_BUILT_IN_PLUGIN)
+// Jukesworth: YouTube audio through yt-dlp, with the built-in NewPipe extractor as its backup.
+val JUKESWORTH_YTDLP_BUILT_IN_PLUGIN = PluginEntry(
+    name = "Jukesworth yt-dlp",
+    version = "0.1.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "YouTube audio through yt-dlp (desktop), with NewPipe as the automatic backup.",
+    author = "Jukesworth",
+    capabilities = listOf(
+        PluginCapability.NETWORK_REQUESTS,
+        PluginCapability.PERSISTENT_STORAGE
+    ),
+    abilities = listOf(PluginAbility.AUDIO),
+    contact = "",
+    repository = "https://github.com/tailsvash/jukesworth",
+    bugs = "",
+    license = "AGPL-3.0-or-later")
+
+// The first built-in plugin for each ability is the default, so on desktop Jukesworth's
+// yt-dlp source comes first. Phones have no yt-dlp and keep NewPipe as their default.
+val BUILT_IN_PLUGINS = buildList {
+    if (getPlatform().isDesktop()) add(JUKESWORTH_YTDLP_BUILT_IN_PLUGIN)
+    add(NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN)
+    add(LRCLIB_BUILT_IN_PLUGIN)
+}
 
 /**
  * The bundled placeholder logo for a built-in plugin, or `null` if it has none.
@@ -62,6 +86,7 @@ val BUILT_IN_PLUGINS = listOf(
  */
 fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id) {
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_newpipe
+    JUKESWORTH_YTDLP_BUILT_IN_PLUGIN.id -> Res.drawable.spotube_logo
     LRCLIB_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_lrclib
     else -> null
 }

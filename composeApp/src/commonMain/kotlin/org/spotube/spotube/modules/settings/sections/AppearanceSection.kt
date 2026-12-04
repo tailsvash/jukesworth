@@ -111,6 +111,8 @@ internal fun LazyListScope.appearanceSection(
         settingsSectionHeader(Res.string.settings_section_appearance)
     }
     settingsSectionCard(items = listOf { ThemeModeCard(settings, settingsViewModel) })
+    // Jukesworth: background pictures, yt-dlp and the source tester
+    jukesworthSection()
     item { ThemesPanel() }
 }
 

@@ -72,7 +72,7 @@ val isProductionBuild = providers.gradleProperty("production").map { it.toBoolea
     }
 )
 val targetName = "Spotube"
-val homePageUrl = "https://spotube.org"
+val homePageUrl = "https://github.com/tailsvash/jukesworth"
 val repositoryUrl = "https://github.com/team-spotube/spotube"
 val appVersionName = if (betaNumber != null) "$version-beta.$betaNumber" else version
 val appBuildNumber = if (isNightly) nightlyBuildNumber else buildNumber
@@ -462,10 +462,11 @@ nucleus.application {
     )
 
     nativeDistributions {
-        packageName = bundleId
+        // Jukesworth: own launcher/folder name so it never clashes with a real Spotube install
+        packageName = "jukesworth"
         // User-facing name (.app bundle, DMG productName, Launchpad/Dock); packageName above is the reverse-DNS id.
         // The GraalVM DMG task reads only appName ?: packageName, not macOS.packageName
-        appName = if (isNightly) "Spotube Nightly" else "Spotube"
+        appName = if (isNightly) "Jukesworth Nightly" else "Jukesworth"
         packageVersion = version
         licenseFile = project.file("../LICENSE")
 
@@ -489,7 +490,7 @@ nucleus.application {
         linux {
             iconFile.set(project.file("$desktopIconDir/icon.png"))
             modules("jdk.security.auth")
-            debMaintainer = "Team Spotube <team.spotube@proton.me>"
+            debMaintainer = "Jukesworth (unofficial Spotube fork) <noreply@github.com>"
             rpmLicenseType = "AGPL-3.0-or-later"
             // deb/rpm use the distro's shared libraries (only the AppImage bundles VLC). VLC is not
             // bundled on Linux otherwise, the webview needs WebKitGTK 4.1, and the window/tray/MPRIS
@@ -673,7 +674,9 @@ RustAndroidTarget.entries.forEach { target ->
 run {
     val isLinuxArm64Host = System.getProperty("os.name").lowercase().contains("linux") &&
         System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")
-    if (isLinuxArm64Host) {
+    // Jukesworth: -PdesktopOnly=true skips the Android Rust builds for desktop-only builds.
+    val desktopOnly = providers.gradleProperty("desktopOnly").orNull == "true"
+    if (isLinuxArm64Host || desktopOnly) {
         // Gobley generates the UniFFI bindings from the first Android build's library by default; use the host's.
         uniffi {
             generateFromLibrary {

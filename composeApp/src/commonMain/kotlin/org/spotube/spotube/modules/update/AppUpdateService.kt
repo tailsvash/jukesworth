@@ -60,6 +60,9 @@ class AppUpdateService(
     }
 
     private suspend fun checkForUpdate() {
+        // Jukesworth: no automatic update prompts. They would point at upstream Spotube releases,
+        // which are a different app. New Jukesworth builds are announced by hand.
+        if (JUKESWORTH_DISABLE_APP_UPDATE_CHECK) return
         try {
             // Read directly from DataStore so the check honors persisted preferences,
             // rather than the repository StateFlow's default value during startup.
@@ -101,3 +104,4 @@ class AppUpdateService(
     }
 }
 
+private const val JUKESWORTH_DISABLE_APP_UPDATE_CHECK = true

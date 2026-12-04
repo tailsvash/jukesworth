@@ -261,6 +261,10 @@ fun AppLargePlayer(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Jukesworth: source tester status light
+                    org.spotube.spotube.jukesworth.JukesStatusLight(
+                        trackId = currentTrack?.id,
+                        playing = playerUiState.isPlaying)
                     Box(
                         modifier = Modifier
                             .size(art.size)

@@ -216,6 +216,8 @@ val LocalAppBackground = staticCompositionLocalOf<Brush?> { null }
 /** Paints the app background: the theme's brush if it has one, else the palette background. Use it for screen-sized backdrops. */
 @Composable
 fun Modifier.appBackground(): Modifier {
+    // Jukesworth: see-through while a custom background picture is showing behind the app.
+    if (org.spotube.spotube.jukesworth.jukesBackgroundActive()) return this
     val brush = LocalAppBackground.current
     return if (brush != null) background(brush) else background(MillenniumTheme.colors.background)
 }

@@ -43,6 +43,7 @@ import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.core.ui.component.ApplicationMainBar
 import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.modules.settings.sections.appearanceSection
+import org.spotube.spotube.modules.settings.sections.jukesworthSection
 import org.spotube.spotube.modules.settings.sections.cacheSection
 import org.spotube.spotube.modules.settings.sections.desktopSection
 import org.spotube.spotube.modules.settings.sections.downloadsSection
@@ -137,6 +138,7 @@ private fun CompactSettingsContent(
                     settings = settings,
                     settingsViewModel = settingsViewModel,
                     themesPageNavigation = navigatorCommands)
+                jukesworthSection()
                 playbackSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel,
