@@ -148,4 +148,7 @@ data class PersistedQueueState(
     val entries: List<QueueEntry>,
     val currentIndex: Int,
     val currentCollectionEntry: QueueCollectionEntry? = null,
-    val collectionHistory: List<QueueCollectionEntry> = emptyList())
+    val collectionHistory: List<QueueCollectionEntry> = emptyList(),
+    // Jukesworth: shuffle state and the unshuffled order. Older saves have neither, which reads as not shuffled.
+    val shuffled: Boolean = false,
+    val originalEntries: List<QueueEntry>? = null)

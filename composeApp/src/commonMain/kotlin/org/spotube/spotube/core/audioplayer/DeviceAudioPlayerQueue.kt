@@ -107,6 +107,13 @@ class DeviceAudioPlayerQueue(
         }
 
         scope.launch {
+            audioPlayer.shuffleModeFlow.collect {
+                logger.d { "Shuffle mode changed, persisting queue state" }
+                persistQueueStateIfReady()
+            }
+        }
+
+        scope.launch {
             combine(
                 audioPlayer.currentMediaItemFlow,
                 audioPlayer.playlistFlow,
@@ -146,6 +153,24 @@ class DeviceAudioPlayerQueue(
         audioPlayer.load(mediaItems, autoPlay, normalizedStartPosition)
         persistQueueStateIfReady()
         logger.i { "Queue loaded successfully" }
+    }
+
+    override suspend fun loadShuffled(entries: List<QueueEntry>, collectionEntry: QueueCollectionEntry?) {
+        val resolved = resolveMediaItems(entries)
+        val mediaItems = resolved.map { it.first }
+        if (mediaItems.isEmpty()) {
+            load(entries, autoPlay = true, startPosition = 0, collectionEntry = collectionEntry)
+            return
+        }
+        logger.i { "Loading queue shuffled with ${mediaItems.size} entries" }
+        entryByMediaUrl.value = entriesByUrl(resolved)
+        updateCollectionContext(collectionEntry)
+        // Keep the list in order and switch shuffle mode on, so the switch shows ON and
+        // turning it off goes back to the collection's real order.
+        audioPlayer.load(mediaItems, autoPlay = false, startPosition = Random.nextInt(mediaItems.size))
+        audioPlayer.shuffle(true)
+        audioPlayer.play()
+        persistQueueStateIfReady()
     }
 
     override suspend fun addToQueue(entry: QueueEntry) {
@@ -411,10 +436,22 @@ class DeviceAudioPlayerQueue(
             return
         }
         val mediaItems = restored.map { it.first }
-        entryByMediaUrl.value = entriesByUrl(restored)
         val normalizedStartPosition = state.currentIndex.coerceIn(0, mediaItems.lastIndex)
         logger.d { "Loading restored playlist with normalized start position: ${state.currentIndex} -> $normalizedStartPosition" }
-        audioPlayer.load(mediaItems, autoPlay = false, startPosition = normalizedStartPosition)
+        val originalRestored = state.originalEntries
+            ?.takeIf { state.shuffled }
+            ?.let { resolveMediaItems(withLocalCovers(it)) }
+        val originalItems = originalRestored?.map { it.first }
+        // Only trust the saved unshuffled order if it holds exactly the same tracks.
+        if (originalRestored != null && originalItems != null &&
+            originalItems.map { it.url }.sorted() == mediaItems.map { it.url }.sorted()) {
+            entryByMediaUrl.value = entriesByUrl(originalRestored) + entriesByUrl(restored)
+            logger.i { "Restoring shuffled queue (shuffle on)" }
+            audioPlayer.restoreQueue(originalItems, mediaItems, shuffled = true, startPosition = normalizedStartPosition)
+        } else {
+            entryByMediaUrl.value = entriesByUrl(restored)
+            audioPlayer.load(mediaItems, autoPlay = false, startPosition = normalizedStartPosition)
+        }
         logger.i { "Persisted state restored successfully" }
     }
 
@@ -484,13 +521,21 @@ class DeviceAudioPlayerQueue(
         } ?: 0
         val normalizedCurrentIndex = currentIndex.coerceIn(0, queueEntries.lastIndex)
 
-        logger.d { "Persisting queue state: ${queueEntries.size} entries, currentIndex=$currentIndex (normalized: $normalizedCurrentIndex)" }
+        val shuffled = audioPlayer.shuffleModeFlow.value
+        val originalEntries = if (shuffled) {
+            val knownEntries = entryByMediaUrl.value
+            audioPlayer.originalOrder().map { knownEntries[it.url] ?: it.toFallbackQueueEntry() }
+        } else null
+
+        logger.d { "Persisting queue state: ${queueEntries.size} entries, currentIndex=$currentIndex (normalized: $normalizedCurrentIndex), shuffled=$shuffled" }
         repository.saveState(
             PersistedQueueState(
                 entries = queueEntries,
                 currentIndex = normalizedCurrentIndex,
                 currentCollectionEntry = currentCollectionEntryState.value,
-                collectionHistory = collectionHistoryState.value)
+                collectionHistory = collectionHistoryState.value,
+                shuffled = shuffled,
+                originalEntries = originalEntries)
         )
     }
 

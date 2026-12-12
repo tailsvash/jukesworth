@@ -40,6 +40,17 @@ interface AudioPlayerInterface {
     suspend fun skipToPrevious()
     suspend fun jumpTo(index: Int)
 
+    /** Jukesworth: the queue in its unshuffled order (the same as playlistFlow when shuffle is off). */
+    suspend fun originalOrder(): List<MediaItem> = playlistFlow.value
+
+    /**
+     * Jukesworth: puts a saved queue back without starting playback. [current] is the order it
+     * plays in; when [shuffled] is true, [original] is the order shuffle-off goes back to.
+     */
+    suspend fun restoreQueue(original: List<MediaItem>, current: List<MediaItem>, shuffled: Boolean, startPosition: Int) {
+        load(current, autoPlay = false, startPosition = startPosition)
+    }
+
     // State as flows StateFlow
 
     val playerStateFlow : StateFlow<PlayerState>

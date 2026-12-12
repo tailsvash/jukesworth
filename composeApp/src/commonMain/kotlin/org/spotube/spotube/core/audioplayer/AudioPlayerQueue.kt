@@ -30,6 +30,9 @@ interface AudioPlayerQueue {
 		autoPlay: Boolean = true,
 		startPosition: Int = 0,
 		collectionEntry: QueueCollectionEntry? = null)
+	/** Jukesworth: plays [entries] from a random track with shuffle mode switched on. */
+	suspend fun loadShuffled(entries: List<QueueEntry>, collectionEntry: QueueCollectionEntry? = null) =
+		load(entries.shuffled(), autoPlay = true, startPosition = 0, collectionEntry = collectionEntry)
 	suspend fun addToQueue(entry: QueueEntry)
 	suspend fun addAllToQueue(entries: List<QueueEntry>, collectionEntry: QueueCollectionEntry? = null)
 	suspend fun addAllAfterCurrent(entries: List<QueueEntry>)

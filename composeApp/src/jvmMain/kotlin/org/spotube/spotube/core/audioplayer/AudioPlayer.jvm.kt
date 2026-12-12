@@ -347,15 +347,40 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
         startPosition: Int
     ) {
         lock.withLock {
+            loadLocked(playlist, playlist, shuffled = false, autoPlay = autoPlay, startPosition = startPosition)
+        }
+    }
+
+    override suspend fun originalOrder(): List<MediaItem> = lock.withLock { originalPlaylist.toList() }
+
+    override suspend fun restoreQueue(
+        original: List<MediaItem>,
+        current: List<MediaItem>,
+        shuffled: Boolean,
+        startPosition: Int
+    ) {
+        lock.withLock {
+            loadLocked(if (shuffled) original else current, current, shuffled, autoPlay = false, startPosition = startPosition)
+        }
+    }
+
+    private fun loadLocked(
+        original: List<MediaItem>,
+        playlist: List<MediaItem>,
+        shuffled: Boolean,
+        autoPlay: Boolean,
+        startPosition: Int
+    ) {
+        run {
             if (disposed) return
 
             originalPlaylist.clear()
-            originalPlaylist.addAll(playlist)
+            originalPlaylist.addAll(original)
             currentPlaylist.clear()
             currentPlaylist.addAll(playlist)
-            shuffleEnabled = false
+            shuffleEnabled = shuffled
 
-            _shuffleMode.tryEmit(false)
+            _shuffleMode.tryEmit(shuffled)
             rebuildVlcMediaListLocked()
             _playlist.tryEmit(currentPlaylist.toList())
 

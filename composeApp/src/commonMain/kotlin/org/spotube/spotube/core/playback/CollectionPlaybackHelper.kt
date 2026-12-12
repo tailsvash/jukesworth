@@ -37,8 +37,10 @@ class CollectionPlaybackHelper(
     private val blacklistRepository: BlacklistRepository) {
     suspend fun playAlbum(albumId: String, shuffle: Boolean = false) {
         if (!shuffle && audioPlayerQueue.isAlbumPlaying(albumId)) return
-        val entries = fetchAllAlbumTracks(albumId).let { if (shuffle) it.shuffled() else it }
-        if (entries.isNotEmpty()) {
+        val entries = fetchAllAlbumTracks(albumId)
+        if (entries.isNotEmpty() && shuffle) {
+            audioPlayerQueue.loadShuffled(entries, collectionEntry = QueueCollectionEntry.Album(albumId))
+        } else if (entries.isNotEmpty()) {
             audioPlayerQueue.load(
                 entries = entries,
                 autoPlay = true,
@@ -89,8 +91,10 @@ class CollectionPlaybackHelper(
 
     suspend fun playPlaylist(playlistId: String, shuffle: Boolean = false) {
         if (!shuffle && audioPlayerQueue.isPlaylistPlaying(playlistId)) return
-        val entries = fetchAllPlaylistTracks(playlistId).let { if (shuffle) it.shuffled() else it }
-        if (entries.isNotEmpty()) {
+        val entries = fetchAllPlaylistTracks(playlistId)
+        if (entries.isNotEmpty() && shuffle) {
+            audioPlayerQueue.loadShuffled(entries, collectionEntry = QueueCollectionEntry.Playlist(playlistId))
+        } else if (entries.isNotEmpty()) {
             audioPlayerQueue.load(
                 entries = entries,
                 autoPlay = true,
@@ -141,8 +145,10 @@ class CollectionPlaybackHelper(
 
     suspend fun playSavedTracks(shuffle: Boolean = false) {
         if (!shuffle && audioPlayerQueue.isSavedTracksPlaying()) return
-        val entries = fetchAllSavedTracks().let { if (shuffle) it.shuffled() else it }
-        if (entries.isNotEmpty()) {
+        val entries = fetchAllSavedTracks()
+        if (entries.isNotEmpty() && shuffle) {
+            audioPlayerQueue.loadShuffled(entries, collectionEntry = QueueCollectionEntry.SavedTracks)
+        } else if (entries.isNotEmpty()) {
             audioPlayerQueue.load(
                 entries = entries,
                 autoPlay = true,
